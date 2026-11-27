@@ -9,9 +9,10 @@ Deno.serve(async req => {
     if(!token) return reply({error:'No autorizado'},401);
     const db=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_ANON_KEY')!);
     const {data:{user},error}=await db.auth.getUser(token);
-    if(error||!user) return reply({error:'No autorizado'},401);
+    if(error||!user) return reply({error:'Sesión inválida. Cierra sesión y vuelve a entrar.'},401);
     const owner=Deno.env.get('RAWG_OWNER_ID');
-    if(!owner||user.id!==owner) return reply({error:'Acceso denegado'},403);
+    if(!owner) return reply({error:'Falta configurar RAWG_OWNER_ID'},503);
+    if(user.id!==owner.trim()) return reply({error:'El UID no coincide con RAWG_OWNER_ID'},403);
     const key=Deno.env.get('RAWG_API_KEY');
     if(!key) return reply({error:'RAWG no configurado'},503);
     const body=await req.json();
@@ -21,7 +22,7 @@ Deno.serve(async req => {
     if(Number.isSafeInteger(id)&&id>0) url=new URL(`https://api.rawg.io/api/games/${id}`);
     else if(q.length>0&&q.length<=200){url=new URL('https://api.rawg.io/api/games');url.searchParams.set('search',q);url.searchParams.set('page_size','8');}
     else return reply({error:'Búsqueda inválida'},400);
-    url.searchParams.set('key',key);
+    url.searchParams.set('key',key.trim());
     const res=await fetch(url,{signal:AbortSignal.timeout(15000)});
     if(!res.ok)return reply({error:'Error de RAWG',status:res.status},502);
     const data=await res.json();
